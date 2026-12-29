@@ -1,0 +1,17 @@
+{
+  "name": "mathgem",
+  "version": "399.0.0",
+  "description": "MathGem — interactive visual science and mathematics laboratory (static site).",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test tests/science.test.mjs",
+    "test:science": "node --test tests/science.test.mjs",
+    "inventory": "python3 tools/build_inventory.py",
+    "qa": "node tools/visual_qa.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}

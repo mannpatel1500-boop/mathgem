@@ -1,0 +1,153 @@
+{
+  "generated_at": "2026-12-29T13:34:23.601Z",
+  "base_url": "http://localhost:8125/index-2.html",
+  "browser": "Playwright Chromium (headless, SwiftShader software WebGL in this environment)",
+  "totals": {
+    "checks": 27,
+    "passed": 27,
+    "failed": 0
+  },
+  "results": [
+    {
+      "name": "home: hero stage is visible and sized",
+      "pass": true,
+      "detail": "[648,82,792,818]"
+    },
+    {
+      "name": "home: Three.js hero is running",
+      "pass": true,
+      "detail": "{\"visible\":true,\"three\":true,\"clock\":5.0664,\"rect\":[648,82,792,818]}"
+    },
+    {
+      "name": "home: no page/console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "home: hero slider changes live experiment",
+      "pass": true,
+      "detail": "{\"mode\":\"interactive\",\"text\":\"R = 86.0 m · H = 15.3 m\",\"R\":85.96425298402994}"
+    },
+    {
+      "name": "hero fallback: 2D canvas active when three.min.js is blocked",
+      "pass": true,
+      "detail": "{\"three\":false,\"visible\":true,\"canvas\":true}"
+    },
+    {
+      "name": "hero fallback: no unexpected page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "lab: Real World opens with Three.js renderer and finite simulation",
+      "pass": true,
+      "detail": "{\"open\":true,\"view\":\"real\",\"renderer\":true,\"R\":58.21551571991553,\"T\":2.761997690550085,\"H\":10.15147101194481,\"q\":\"low\"}"
+    },
+    {
+      "name": "lab: 2D Analytical canvas view active and HTML 3D labels hidden",
+      "pass": true,
+      "detail": "{\"view\":\"2d\",\"visibleLabels\":0}"
+    },
+    {
+      "name": "lab: 3D Conceptual view active",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "lab: changing angle updates both deliveries and range",
+      "pass": true,
+      "detail": "{\"before\":58.21551571991553,\"after\":{\"R\":61.432382026230286,\"RB\":51.656159420205334,\"angle\":50,\"compare\":true,\"nLabels\":7}}"
+    },
+    {
+      "name": "engine: reference 45° range ≈ 40.7747 m",
+      "pass": true,
+      "detail": 40.77471967380224
+    },
+    {
+      "name": "engine: free fall from rest 2 s = 19.62 m",
+      "pass": true,
+      "detail": 19.62
+    },
+    {
+      "name": "engine: 1 m pendulum small-angle period ≈ 2.006 s",
+      "pass": true,
+      "detail": 2.0060666807106475
+    },
+    {
+      "name": "lab: camera presets respond",
+      "pass": true,
+      "detail": "orbit"
+    },
+    {
+      "name": "share: modal opens with compact URL and QR code",
+      "pass": true,
+      "detail": {
+        "len": 212,
+        "qr": true
+      }
+    },
+    {
+      "name": "export: screenshot export downloads a PNG",
+      "pass": true,
+      "detail": "mathgem-projectile-8.09s.png"
+    },
+    {
+      "name": "share: reloading a shared URL restores experiment parameters",
+      "pass": true,
+      "detail": "{\"open\":true,\"angle\":50,\"view\":\"real\"}"
+    },
+    {
+      "name": "lab: no page/console errors during desktop flow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "workspace: Projectile mode tabs open the flagship lab",
+      "pass": true,
+      "detail": "{\"title\":\"Projectile motion\",\"banner\":true}"
+    },
+    {
+      "name": "tutor: local explanation button returns engine-based answer",
+      "pass": true,
+      "detail": {
+        "localBtn": true,
+        "last": "Local MathGem tutor (no external AI service needed).\n\nProjectile motion — calculated with the shared RK4 realistic engine:\n\nRelease velocity: v₀ = 30 m/s at 28°"
+      }
+    },
+    {
+      "name": "showcase: THE BEST OF MATHGEM has 9 curated cards and hides the robot",
+      "pass": true,
+      "detail": "{\"cards\":9,\"flagship\":true,\"robotHidden\":true}"
+    },
+    {
+      "name": "showcase: Kepler card opens existing catalogue model and hides flagship banner",
+      "pass": true,
+      "detail": "{\"title\":\"Kepler third law\",\"overlayOpen\":false,\"bannerHidden\":true}"
+    },
+    {
+      "name": "workspace: no page/console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile home: hero visible, no horizontal overflow",
+      "pass": true,
+      "detail": "{\"visible\":true,\"scrollW\":390,\"tagNoteOverlap\":false}"
+    },
+    {
+      "name": "mobile home: hero badge and caption do not overlap",
+      "pass": true,
+      "detail": "overlap=false"
+    },
+    {
+      "name": "mobile lab: compact header, usable stage, no overflow, working play button",
+      "pass": true,
+      "detail": "{\"scrollW\":390,\"headH\":87,\"stageH\":439,\"playingLabel\":\"Pause\"}"
+    },
+    {
+      "name": "mobile: no page/console errors",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

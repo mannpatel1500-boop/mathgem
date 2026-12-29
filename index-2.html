@@ -124,6 +124,7 @@ href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <style id="mathgem-control-removal">
 #mobileTools166, #mobileHint166, #zoomScene166, #expandScene166, #batchLaunch164, #batchLaunch165 { display: none !important; }
 </style>
+<link rel="stylesheet" href="mathgem-lab.css?v=399">
 </head>
 <body>
     <div class="grain"></div>
@@ -186,7 +187,7 @@ href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 </section>
 <div class="modal" id="modal"><div class="library"><div class="lib-head"><div class="lib-top"><div><div class="eyebrow">867 MASTER CONCEPTS · 5,000 DETAIL SCENES</div><h3>Choose the master visual</h3></div><button class="close" id="closeLibrary">×</button></div><div class="search"><span>⌕</span><input id="searchInput" placeholder="Search projectile, SF6, quadratic, Nernst, volcano, orbit…"></div><div class="filters" id="filters"></div><div class="lib-stats"><span id="matchCount"></span><span>One concept per entry · internal views power 2D · 3D · Real World</span></div></div><div class="results" id="results"></div></div></div>
 <script type="application/json" id="modelData"></script>
-<script src="mathgem-models.js?v=398"></script>
+<script src="mathgem-models.js?v=399"></script>
 <script>
 function mathgemRenderKatex(element) {
   if (!element || !window.katex) return;
@@ -2930,10 +2931,10 @@ body.mg-lab-open,
         stageWrap.classList.remove('mg-detail392');
       }
 
-      // 2. Physically remove the empty half-page .mk-portal-stage & legacy launch/search nodes on the landing page
+      // 2. Keep the live hero stage (.mk-portal-stage) and quick-start form (#homeForm): the
+      //    v399 flagship upgrade mounts an interactive 3D science hero there. Only legacy
+      //    launch shortcuts are detached.
       document.querySelectorAll(
-        '#home .mk-portal-stage, ' +
-        '#home #homeForm, ' +
         '#gravityLaunch163, ' +
         '#batchLaunch164, ' +
         '#batchLaunch165, ' +
@@ -4227,4 +4228,12 @@ body.mg-lab-open,
 })();
 </script>
 <!-- ===== END MATHGEM FLAGSHIP LUXURY & SPACIOUS MOBILE/DESKTOP AI ===== -->
+<script src="mathgem-science.js?v=399"></script>
+<script src="vendor/three.min.js?v=399"></script>
+<script src="vendor/qrcode-generator.js?v=399"></script>
+<script src="mathgem-vis3d.js?v=399"></script>
+<script src="mathgem-projectile.js?v=399"></script>
+<script src="mathgem-hero.js?v=399"></script>
+<script src="mathgem-showcase.js?v=399"></script>
+<script src="mathgem-upgrade.js?v=399"></script>
 </body></html>

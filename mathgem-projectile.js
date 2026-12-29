@@ -305,6 +305,8 @@
    * ===================================================================== */
   var envReal, envConcept, groupTraj, ballA, ballB, trajA, trajB, vacA, vacB, apexMarkA, apexMarkB, impactMarkA, impactMarkB;
   var sun, skyDome;
+  var pitchMesh, stRealA, stRealB;
+  var labAssets = { state: 'idle', loaded: [], failed: [], lod: null };
 
   function initThree() {
     if (!T || !V3.hasWebGL()) return false;
@@ -318,6 +320,8 @@
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       scene = new T.Scene();
       scene.background = new T.Color(0x050a16);
+      var labEnv = V3.studioEnvironment ? V3.studioEnvironment(renderer) : null;
+      if (labEnv) scene.environment = labEnv;
       camera = new T.PerspectiveCamera(46, 1, 0.05, 900);
 
       // ---------- Real World environment (cricket ground) ----------
@@ -342,7 +346,7 @@
       // pitch (20.12 m × 3.05 m) along +x starting at release crease x = 0
       var pitchTex = V3.pitchTexture(); pitchTex.wrapS = pitchTex.wrapT = T.RepeatWrapping; pitchTex.repeat.set(2, 1);
       var pitch = new T.Mesh(new T.BoxGeometry(24, 0.03, 3.4), new T.MeshStandardMaterial({ map: pitchTex, roughness: 0.96 }));
-      pitch.position.set(10, 0.015, 0); pitch.receiveShadow = true; envReal.add(pitch);
+      pitch.position.set(10, 0.015, 0); pitch.receiveShadow = true; envReal.add(pitch); pitchMesh = pitch;
       // crease lines (white)
       var lineMat = new T.MeshBasicMaterial({ color: 0xf6f8ff });
       function crease(x, len, z, alongZ) {
@@ -356,6 +360,7 @@
       // stumps at both ends
       var st1 = V3.makeStumps(); st1.position.set(-0.35, 0, 0); envReal.add(st1);
       var st2 = V3.makeStumps(); st2.position.set(20.6, 0, 0); envReal.add(st2);
+      stRealA = st1; stRealB = st2;
       // boundary rope at 68 m from the release point
       var rope = new T.Mesh(new T.TorusGeometry(68, 0.09, 6, 180), new T.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.7 }));
       rope.rotation.x = Math.PI / 2; rope.position.set(8, 0.09, 0); envReal.add(rope);
@@ -915,6 +920,61 @@
   }
 
   /* =====================================================================
+   * Realistic Blender assets (lazy: only after the lab opens)
+   * ===================================================================== */
+  var labKitPromise = null;
+  function labLod() {
+    var q = state.quality ? state.quality.current : 'high';
+    if (q === 'low') return null;            // low-end / reduced quality -> procedural meshes only
+    return q === 'medium' ? 'lod1' : 'lod0';
+  }
+  function scheduleLabAssets() {
+    if (labKitPromise || !window.MathGemAssets || !window.MathGemAssets.shouldUseGLB()) return;
+    var lod = labLod(); if (!lod) { labAssets.state = 'fallback'; labAssets.lod = null; return; }
+    labAssets.state = 'loading'; labAssets.lod = lod;
+    labKitPromise = new Promise(function (resolve) {
+      setTimeout(function () {
+        if (!ballA || !scene) { labAssets.state = 'fallback'; resolve(false); return; }
+        var A = window.MathGemAssets;
+        var opts = { lod: lod === 'lod1' ? 'low' : 'high', envMapIntensity: 1.05 };
+        function done(id, fn) {
+          return A.load(id, opts).then(function (g) { fn(g); labAssets.loaded.push(id); }).catch(function (e) {
+            labAssets.failed.push(id + ': ' + ((e && e.message) || e));
+          });
+        }
+        var jobs = [
+          done('cricket_ball', function (g) {
+            A.hideProcedural(ballA, ['ball-marker']);
+            g.name = 'blender-ball-a'; ballA.add(g);
+          }),
+          done('cricket_ball', function (g) {
+            A.hideProcedural(ballB, ['ball-marker']);
+            A.recolourLeather(g, [22, 46, 112], [126, 168, 255]);   // Delivery B keeps its blue identity
+            g.name = 'blender-ball-b'; ballB.add(g);
+          }),
+          done('cricket_stumps', function (g) {
+            if (stRealA) { A.hideProcedural(stRealA); g.name = 'blender-stumps-a'; stRealA.add(g); }
+          }),
+          done('cricket_stumps', function (g) {
+            if (stRealB) { A.hideProcedural(stRealB); g.name = 'blender-stumps-b'; stRealB.add(g); }
+          }),
+          done('cricket_pitch', function (g) {
+            if (pitchMesh) {
+              pitchMesh.visible = false;
+              g.name = 'blender-pitch'; g.position.set(10.06, 0.028, 0); envReal.add(g);
+            }
+          })
+        ];
+        Promise.all(jobs).then(function () {
+          labAssets.state = labAssets.loaded.length ? (labAssets.failed.length ? 'partial' : 'ready') : 'fallback';
+          resolve(labAssets.state);
+        });
+      }, 220);
+    });
+    return labKitPromise;
+  }
+
+  /* =====================================================================
    * Open / close
    * ===================================================================== */
   function open(view) {
@@ -923,6 +983,7 @@
     root.classList.add('open'); root.hidden = false;
     state.open = true; doc.body.classList.add('mgf-open', 'mgf-lab-open');
     if (view && viewBtns[view]) setView(view); else setView(state.view);
+    if (state.view !== '2d') scheduleLabAssets();
     resizeCanvases(); snapCamera(); updateTabs(); updatePlayUi(); updateReadouts(); updateHud();
     if (!state.playing) { state.playing = true; state.time = 0; playFromStart(); }
     state.lastTs = 0;
@@ -1148,6 +1209,7 @@
     setView: setView, setCamera: setCamera,
     getSim: function () { return state.simA; },
     getReadout: function () { return state.simA ? S.projectile.explain(state.simA) : ''; },
+    assets: function () { return labAssets; },
     startTour: startTour, stopTour: stopTour
   };
 

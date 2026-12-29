@@ -10,7 +10,7 @@
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -185,7 +185,7 @@ try {
     await page.evaluate(() => window.MathGemShowcase.open()); await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(SHOTS, '10-showcase.png') });
     const cards = await page.evaluate(() => ({ cards: document.querySelectorAll('.mgsc-card').length, flagship: !!document.querySelector('.mgsc-card .flagship'), robotHidden: getComputedStyle(document.getElementById('mg3dBotStage') || document.body).display === 'none' }));
-    check('showcase: THE BEST OF MATHGEM has 9 curated cards and hides the robot', cards.cards === 9 && cards.flagship && cards.robotHidden, JSON.stringify(cards));
+    check('showcase: THE BEST OF MATHGEM has 10 curated cards (incl. 3D Equipment) and hides the robot', cards.cards === 10 && cards.flagship && cards.robotHidden, JSON.stringify(cards));
     await page.click('[data-open="1"]'); await page.waitForTimeout(2200);
     const kepler = await page.evaluate(() => { const ban = document.getElementById('mgfBanner'); return { title: document.getElementById('title')?.textContent, overlayOpen: document.getElementById('mgShowcase')?.classList.contains('open'), bannerHidden: !ban || getComputedStyle(ban).display === 'none' }; });
     await page.screenshot({ path: path.join(SHOTS, '11-workspace-kepler.png') });
@@ -194,7 +194,131 @@ try {
     await ctx.close();
   }
 
-  /* ---------- 5. Mobile 390x844 ---------- */
+  /* ---------- 5. Blender realistic PBR assets (GLB, lazy load, fallback) ---------- */
+  {
+    let manifest = null;
+    try { manifest = JSON.parse(readFileSync(path.join(ROOT, 'assets', 'blender', 'manifest.json'), 'utf8')); } catch (e) { manifest = null; }
+    const blobs = manifest ? manifest.assets : [];
+    const missing = blobs.filter(a => ![a.lod0, a.lod1].filter(Boolean).every(f => existsSync(path.join(ROOT, 'assets', 'blender', f))));
+    const totalBytes = blobs.reduce((s, a) => s + (a.bytes || 0), 0);
+    const lod0Bytes = blobs.reduce((s, a) => s + (a.lod0_bytes || 0), 0);
+    const lic = blobs.length > 0 && blobs.every(a => /MathGem/i.test(a.license || ''));
+    check('blender assets: 19 GLBs with manifest, LODs and MathGem licence', blobs.length === 19 && missing.length === 0 && lic, 'count=' + blobs.length + ' missing=' + missing.length + ' licence=' + lic);
+    check('blender assets: total asset weight is lean (< 3 MB with LODs, LOD0 < 1.5 MB)', totalBytes > 0 && totalBytes < 3 * 1024 * 1024 && lod0Bytes < 1.5 * 1024 * 1024, 'total=' + (totalBytes / 1024).toFixed(0) + ' KB, LOD0=' + (lod0Bytes / 1024).toFixed(0) + ' KB');
+    check('blender assets: every GLB uses Draco mesh compression', blobs.length === 19 && blobs.every(a => /draco/i.test(a.compression || '')), blobs[0] && blobs[0].compression);
+  }
+  /* 5a. Hero: lazy GLB upgrade of ball, stumps, H2O molecule and satellite */
+  {
+    const { ctx, page, errors } = await desktopPage({ wait: 60 });
+    const early = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /assets\/blender\//.test(r.name)).length);
+    await page.waitForFunction(() => { const h = window.MathGemHero && MathGemHero.state; return h && h.assets && h.assets.state && h.assets.state !== 'loading'; }, null, { timeout: 30000 }).catch(() => { });
+    const hero = await page.evaluate(() => {
+      const h = MathGemHero.state;
+      return { state: h.assets, three: h.three, loaded: window.MathGemAssets ? MathGemAssets.status().loadedTemplates : [], btn: !!document.getElementById('mgHeroAssets') };
+    });
+    check('blender hero: GLBs are lazy-loaded (no Blender request during initial parse)', early === 0, 'early requests=' + early);
+    check('blender hero: cricket ball, stumps, H2O and satellite load via GLTFLoader', hero.three === true && hero.state && hero.state.state === 'ready' && ['cricket_ball', 'cricket_stumps', 'h2o_molecule', 'satellite'].every(id => hero.state.loaded.indexOf(id) >= 0), JSON.stringify(hero.state));
+    await page.evaluate(() => { const b = document.getElementById('mgHeroLaunch'); if (b) b.click(); window.scrollTo(0, 0); });
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: path.join(SHOTS, '15-blender-hero.png') });
+    check('blender hero: no page/console errors', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+  /* 5b. Projectile lab: lazy GLB ball A/B, stumps and pitch at high quality */
+  {
+    const { ctx, page, errors } = await desktopPage({ wait: 250 });
+    await page.evaluate(() => localStorage.setItem('mathgem.quality399', 'high'));
+    const pre = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /cricket_pitch/.test(r.name)).length);
+    await page.evaluate(() => window.MathGemProjectileLab.open('real'));
+    await page.waitForFunction(() => { const a = MathGemProjectileLab.assets(); return a.state && a.state !== 'loading' && a.state !== 'idle'; }, null, { timeout: 30000 }).catch(() => { });
+    const lab = await page.evaluate(() => {
+      const L = MathGemProjectileLab; L.state.playing = false; L.state.time = 0.95; L.setCamera('follow');
+      return { assets: L.assets(), q: L.state.quality.current, view: L.state.view, loaded: MathGemAssets.status().loadedTemplates };
+    });
+    check('blender lab: lab GLBs load lazily on first 3D open (pitch not fetched before)', pre === 0 && lab.loaded.some(x => /cricket_pitch/.test(x)), JSON.stringify({ pre, loaded: lab.loaded }));
+    check('blender lab: ball, stumps and pitch GLBs ready at LOD0/high with no failures', lab.assets.state === 'ready' && lab.assets.lod === 'lod0' && lab.assets.loaded.length === 5 && lab.assets.failed.length === 0, JSON.stringify(lab.assets));
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(SHOTS, '16-blender-lab.png') });
+    const errs = errors.filter(e => !/Failed to load resource/.test(e));
+    check('blender lab: no page/console errors', errs.length === 0, errs.join(' | '));
+    await page.evaluate(() => localStorage.removeItem('mathgem.quality399'));
+    await ctx.close();
+  }
+  /* 5c. Catalogue 3D Equipment gallery: GLBs, all-19 decode, LOD toggle */
+  {
+    const { ctx, page, errors } = await desktopPage({ wait: 250 });
+    const entry = await page.evaluate(() => ({ btn: !!document.getElementById('mgavLaunch'), viewer: !!window.MathGemAssetViewer }));
+    await page.evaluate(() => window.MathGemAssetViewer.open('cricket_ball'));
+    await page.waitForFunction(() => { const e = document.getElementById('mgav'); return e && e.dataset.asset === 'cricket_ball' && e.dataset.source === 'glb'; }, null, { timeout: 30000 }).catch(() => { });
+    const g1 = await page.evaluate(() => ({ st: MathGemAssetViewer.status(), src: document.getElementById('mgav').dataset.source, items: document.querySelectorAll('.mgav-item').length }));
+    check('catalogue: 3D Equipment button opens gallery with all 19 manifest assets', entry.btn && entry.viewer && g1.items === 19, JSON.stringify(g1));
+    check('catalogue: gallery loads the cricket ball GLB through GLTFLoader + Draco', g1.src === 'glb' && g1.st.source === 'glb' && g1.st.loadedIds.indexOf('cricket_ball') >= 0, JSON.stringify(g1.st));
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS, '17-blender-gallery-ball.png') });
+    for (const pair of [['lab_beaker', '18-blender-gallery-beaker.png'], ['satellite', '19-blender-gallery-satellite.png'], ['telescope', '20-blender-gallery-telescope.png']]) {
+      const id = pair[0];
+      await page.evaluate((id) => { const e = document.getElementById('mgav'); e.dataset.asset = ''; e.dataset.source = ''; MathGemAssetViewer.select(id); }, id);
+      await page.waitForFunction((id) => { const e = document.getElementById('mgav'); return e && e.dataset.asset === id && e.dataset.source === 'glb'; }, id, { timeout: 30000 }).catch(() => { });
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: path.join(SHOTS, pair[1]) });
+    }
+    const g2 = await page.evaluate(() => MathGemAssetViewer.status());
+    check('catalogue: gallery loaded beaker, satellite and telescope GLBs', ['lab_beaker', 'satellite', 'telescope'].every(id => g2.loadedIds.indexOf(id) >= 0), JSON.stringify(g2.loadedIds));
+    await page.evaluate(() => MathGemAssetViewer.close());
+    const all = await page.evaluate(async () => {
+      const m = await MathGemAssets.manifest(); const out = [];
+      for (const a of m.assets) {
+        try { const g = await MathGemAssets.load(a.id, { lod: 'high' }); let meshes = 0; g.traverse(o => { if (o.isMesh) meshes++; }); out.push({ id: a.id, ok: meshes > 0 }); }
+        catch (e) { out.push({ id: a.id, ok: false, err: String(e && e.message || e) }); }
+      }
+      return out;
+    });
+    const bad = all.filter(r => !r.ok);
+    check('blender: all 19 GLBs decode in Chromium via GLTFLoader + Draco', all.length === 19 && bad.length === 0, bad.length ? JSON.stringify(bad) : 'all 19 decoded');
+    await page.evaluate(() => { const e = document.getElementById('mgav'); e.dataset.asset = 'cricket_stumps'; e.dataset.source = ''; MathGemAssetViewer.select('cricket_stumps'); });
+    await page.waitForFunction(() => { const e = document.getElementById('mgav'); return e.dataset.asset === 'cricket_stumps' && e.dataset.source === 'glb'; }, null, { timeout: 20000 }).catch(() => { });
+    await page.evaluate(() => { document.getElementById('mgav').dataset.source = ''; document.getElementById('mgavLod').click(); });
+    await page.waitForFunction(() => { const e = document.getElementById('mgav'); return e.dataset.source === 'glb' && /LOD1/.test(document.getElementById('mgavSource').textContent); }, null, { timeout: 20000 }).catch(() => { });
+    const lodSt = await page.evaluate(() => ({ lod: MathGemAssetViewer.status().lod, pill: document.getElementById('mgavSource').textContent }));
+    check('catalogue: LOD toggle switches the preview to LOD1', lodSt.lod === 'low' && /LOD1/.test(lodSt.pill), JSON.stringify(lodSt));
+    check('catalogue: no page/console errors', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+  /* 5d. Graceful fallback: blocked GLB in gallery + lab, and Low quality mode */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage(); const errors = [];
+    page.on('pageerror', e => errors.push('pageerror: ' + String(e).slice(0, 200)));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)); });
+    await page.route('**/assets/blender/pulley.lod0.glb', r => r.abort());
+    await page.route('**/assets/blender/cricket_pitch.lod0.glb', r => r.abort());
+    await page.goto(BASE, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.MathGemAssetViewer.open('pulley'));
+    await page.waitForFunction(() => { const e = document.getElementById('mgav'); return e && e.dataset.asset === 'pulley' && e.dataset.source === 'fallback'; }, null, { timeout: 25000 }).catch(() => { });
+    const fb = await page.evaluate(() => ({ src: document.getElementById('mgav').dataset.source, msg: document.getElementById('mgavMsg').textContent }));
+    check('fallback: missing GLB shows a procedural schematic with a clear message', fb.src === 'fallback' && /schematic fallback/i.test(fb.msg), JSON.stringify(fb));
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS, '21-blender-gallery-fallback.png') });
+    await page.evaluate(() => { MathGemAssetViewer.close(); localStorage.setItem('mathgem.quality399', 'high'); MathGemProjectileLab.open('real'); });
+    await page.waitForFunction(() => { const a = MathGemProjectileLab.assets(); return a.state && a.state !== 'loading' && a.state !== 'idle'; }, null, { timeout: 30000 }).catch(() => { });
+    const labFb = await page.evaluate(() => MathGemProjectileLab.assets());
+    check('fallback: lab keeps procedural pitch while ball/stumps GLBs load (partial)', labFb.state === 'partial' && labFb.failed.length === 1 && labFb.loaded.length === 4, JSON.stringify(labFb));
+    const errs = errors.filter(e => !/ERR_FAILED|Failed to load resource/.test(e));
+    check('fallback: no unexpected page errors when a GLB is blocked', errs.length === 0, errs.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await desktopPage({ wait: 200 });
+    await page.evaluate(() => { localStorage.setItem('mathgem.quality399', 'low'); window.MathGemProjectileLab.open('real'); });
+    await page.waitForTimeout(1500);
+    const low = await page.evaluate(() => ({ a: MathGemProjectileLab.assets(), q: MathGemProjectileLab.state.quality.current, pitch: performance.getEntriesByType('resource').filter(r => /cricket_pitch/.test(r.name)).length }));
+    check('fallback: Low graphics quality keeps procedural lab meshes (no lab GLB fetch)', low.q === 'low' && low.a.state === 'fallback' && low.a.lod === null && low.pitch === 0, JSON.stringify(low));
+    await page.evaluate(() => localStorage.removeItem('mathgem.quality399'));
+    await ctx.close();
+  }
+
+  /* ---------- 6. Mobile 390x844 ---------- */
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();

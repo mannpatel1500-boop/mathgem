@@ -32,7 +32,8 @@
       '<label>Angle <input type="range" id="mgHeroAngle" min="10" max="75" step="1" value="28" aria-label="Launch angle"><output id="mgHeroAngleOut">28°</output></label>' +
       '<span class="mg-hero-range" id="mgHeroRange">R = — m</span>' +
       '<button type="button" id="mgHeroLaunch">▶ Launch</button>' +
-      '<button type="button" id="mgHeroStory">◎ Play story</button>';
+      '<button type="button" id="mgHeroStory">◎ Play story</button>' +
+      '<button type="button" id="mgHeroAssets">◈ 3D equipment</button>';
     host.appendChild(ui);
     var tag = doc.createElement('div'); tag.className = 'mg-hero-tag'; tag.id = 'mgHeroTag'; tag.textContent = 'LIVE 3D · DRAG TO ORBIT'; host.appendChild(tag);
     var note = doc.createElement('div'); note.className = 'mg-hero-note'; note.id = 'mgHeroNote'; note.textContent = 'Live experiment: change speed and angle, then launch the cricket ball.'; host.appendChild(note);
@@ -41,6 +42,7 @@
     byId('mgHeroAngle').addEventListener('input', function (e) { HERO.angle = +e.target.value; onInputChange(); });
     byId('mgHeroLaunch').addEventListener('click', function () { HERO.mode = 'interactive'; HERO.launching = true; HERO.launchT = 0; HERO.azTarget = 0; syncHeroUi(); });
     byId('mgHeroStory').addEventListener('click', function () { HERO.mode = 'cinematic'; HERO.clock = 0; HERO.launching = false; syncHeroUi(); });
+    var ab = byId('mgHeroAssets'); if (ab) ab.addEventListener('click', function () { if (window.MathGemAssetViewer) window.MathGemAssetViewer.open(); });
   }
   function onInputChange() {
     byId('mgHeroSpeedOut').textContent = HERO.speed + ' m/s';
@@ -91,6 +93,8 @@
       HERO.canvas = HERO.renderer.domElement; HERO.canvas.className = 'mg-hero-canvas';
       host.appendChild(HERO.canvas);
       HERO.scene = new T.Scene();
+      var heroEnv = V3.studioEnvironment ? V3.studioEnvironment(HERO.renderer) : null;
+      if (heroEnv) HERO.scene.environment = heroEnv;
       HERO.scene.fog = new T.FogExp2(0x050a18, 0.012);
       HERO.camera = new T.PerspectiveCamera(42, 1, 0.05, 400);
       HERO.scene.add(new T.HemisphereLight(0xa8c4ff, 0x0d1424, 1.0));
@@ -116,6 +120,7 @@
       var creaseMat = new T.MeshBasicMaterial({ color: 0xffffff });
       var crease = new T.Mesh(new T.BoxGeometry(0.05, 0.008, 1.8), creaseMat); crease.position.set(0.2, 0.03, 0); g1.add(crease);
       var st = V3.makeStumps(); st.position.set(-0.35, 0.02, 0); st.scale.setScalar(1.9); g1.add(st);
+      HERO.stumps = st;
       HERO.ball = V3.makeCricketBall({ radius: 0.1, quality: 'high' }); g1.add(HERO.ball);
       g1.add(new T.AmbientLight(0xffffff, 0.35));
       HERO.scene.add(g1); HERO.groups.projectile = g1;
@@ -156,8 +161,65 @@
       HERO.sim = S.projectile.simulate({ speed: HERO.speed, angle: HERO.angle, height: 1.6, physics: 'realistic' });
       rebuildHeroProjectile();
       resizeHero();
+      scheduleHeroAssets();
       return true;
     } catch (e) { console.warn('[MathGem Hero] WebGL init failed:', e); HERO.three = false; return false; }
+  }
+
+  /* ------- Blender GLB upgrade: lazy, idle-time, with procedural fallback kept ------- */
+  function heroLod() {
+    var cores = navigator.hardwareConcurrency || 4;
+    var tier = (HERO.quality && HERO.quality.current) || 'high';
+    if (tier === 'low' || cores <= 1) return null;   // low-end / reduced quality -> procedural meshes only
+    return (cores <= 4 || tier === 'medium') ? 'lod1' : 'lod0';
+  }
+  function scheduleHeroAssets() {
+    if (!window.MathGemAssets || !window.MathGemAssets.shouldUseGLB()) return;
+    var lod = heroLod(); if (!lod) return;
+    HERO.assets = { state: 'loading', loaded: [], failed: [] };
+    setTimeout(function () { upgradeHeroAssets(lod); }, 950);   // lazy: after first paints
+  }
+  function upgradeHeroAssets(lod) {
+    var A = window.MathGemAssets; if (!A) return;
+    var opts = { lod: lod === 'lod1' ? 'low' : 'high', envMapIntensity: 1.0 };
+    function ok(id) { HERO.assets.loaded.push(id); }
+    function fail(id) { return function (e) { HERO.assets.failed.push(id + ': ' + ((e && e.message) || e)); }; }
+    // cricket ball: keeps HERO.ball group, spin animation and marker
+    A.load('cricket_ball', opts).then(function (g) {
+      if (!HERO.ball) return;
+      A.hideProcedural(HERO.ball, ['ball-marker']);
+      g.scale.setScalar(0.1 / 0.036); g.name = 'blender-cricket-ball';
+      HERO.ball.add(g); ok('cricket_ball');
+    }).catch(fail('cricket_ball'));
+    // stumps and bails
+    A.load('cricket_stumps', opts).then(function (g) {
+      if (!HERO.stumps) return;
+      A.hideProcedural(HERO.stumps);
+      g.name = 'blender-stumps'; HERO.stumps.add(g); ok('cricket_stumps');
+    }).catch(fail('cricket_stumps'));
+    // H2O molecule (bent 104.5°): real geometry replaces ball-and-stick spheres
+    A.load('h2o_molecule', opts).then(function (g) {
+      if (!HERO.molecule) return;
+      A.hideProcedural(HERO.molecule);
+      var b = A.boxOf(g), d = Math.max(b.size.x, b.size.y, b.size.z) || 1;
+      g.scale.setScalar(3.15 / d);
+      g.rotation.x = Math.PI / 2; g.position.set(0, 0.15, 0);
+      g.name = 'blender-h2o'; HERO.molecule.add(g); ok('h2o_molecule');
+    }).catch(fail('h2o_molecule'));
+    // satellite in orbit phase
+    A.load('satellite', opts).then(function (g) {
+      if (!HERO.sat) return;
+      A.hideProcedural(HERO.sat);
+      var b = A.boxOf(g), d = Math.max(b.size.x, b.size.y, b.size.z) || 1;
+      g.scale.setScalar(1.45 / d);
+      g.name = 'blender-satellite'; HERO.sat.add(g); ok('satellite');
+    }).catch(fail('satellite'));
+    var check = setInterval(function () {
+      if (!HERO.assets || HERO.assets.loaded.length + HERO.assets.failed.length >= 4) {
+        clearInterval(check);
+        if (HERO.assets) HERO.assets.state = HERO.assets.loaded.length ? (HERO.assets.failed.length ? 'partial' : 'ready') : 'fallback';
+      }
+    }, 250);
   }
 
   var HERO_SCALE = 0.115; // metres → hero scene units
@@ -263,6 +325,8 @@
   function heroFrame(now) {
     if (!HERO.three || !HERO.visible || doc.hidden) { HERO.raf = 0; return; }
     HERO.raf = requestAnimationFrame(heroFrame);
+    if (doc.body && doc.body.classList.contains('mgf-open')) { HERO.lastTs = 0; return; }
+    if (doc.body && doc.body.classList.contains('mgav-open')) { HERO.lastTs = 0; return; }
     var dt = HERO.lastTs ? Math.min(0.06, (now - HERO.lastTs) / 1000) : 0; HERO.lastTs = now;
     if (HERO.mode === 'cinematic') HERO.clock += dt;
     // pointer smoothing & orbit inertia

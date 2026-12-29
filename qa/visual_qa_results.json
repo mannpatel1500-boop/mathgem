@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-29T13:34:23.601Z",
+  "generated_at": "2026-12-29T16:43:02.795Z",
   "base_url": "http://localhost:8125/index-2.html",
   "browser": "Playwright Chromium (headless, SwiftShader software WebGL in this environment)",
   "totals": {
-    "checks": 27,
-    "passed": 27,
+    "checks": 46,
+    "passed": 46,
     "failed": 0
   },
   "results": [
@@ -16,7 +16,7 @@
     {
       "name": "home: Three.js hero is running",
       "pass": true,
-      "detail": "{\"visible\":true,\"three\":true,\"clock\":5.0664,\"rect\":[648,82,792,818]}"
+      "detail": "{\"visible\":true,\"three\":true,\"clock\":4.686799999999993,\"rect\":[648,82,792,818]}"
     },
     {
       "name": "home: no page/console errors",
@@ -115,9 +115,9 @@
       }
     },
     {
-      "name": "showcase: THE BEST OF MATHGEM has 9 curated cards and hides the robot",
+      "name": "showcase: THE BEST OF MATHGEM has 10 curated cards (incl. 3D Equipment) and hides the robot",
       "pass": true,
-      "detail": "{\"cards\":9,\"flagship\":true,\"robotHidden\":true}"
+      "detail": "{\"cards\":10,\"flagship\":true,\"robotHidden\":true}"
     },
     {
       "name": "showcase: Kepler card opens existing catalogue model and hides flagship banner",
@@ -128,6 +128,101 @@
       "name": "workspace: no page/console errors",
       "pass": true,
       "detail": ""
+    },
+    {
+      "name": "blender assets: 19 GLBs with manifest, LODs and MathGem licence",
+      "pass": true,
+      "detail": "count=19 missing=0 licence=true"
+    },
+    {
+      "name": "blender assets: total asset weight is lean (< 3 MB with LODs, LOD0 < 1.5 MB)",
+      "pass": true,
+      "detail": "total=2279 KB, LOD0=1314 KB"
+    },
+    {
+      "name": "blender assets: every GLB uses Draco mesh compression",
+      "pass": true,
+      "detail": "Draco (KHR_draco_mesh_compression)"
+    },
+    {
+      "name": "blender hero: GLBs are lazy-loaded (no Blender request during initial parse)",
+      "pass": true,
+      "detail": "early requests=0"
+    },
+    {
+      "name": "blender hero: cricket ball, stumps, H2O and satellite load via GLTFLoader",
+      "pass": true,
+      "detail": "{\"state\":\"ready\",\"loaded\":[\"cricket_ball\",\"cricket_stumps\",\"h2o_molecule\",\"satellite\"],\"failed\":[]}"
+    },
+    {
+      "name": "blender hero: no page/console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "blender lab: lab GLBs load lazily on first 3D open (pitch not fetched before)",
+      "pass": true,
+      "detail": "{\"pre\":0,\"loaded\":[\"cricket_stumps:lod1\",\"h2o_molecule:lod1\",\"cricket_ball:lod1\",\"cricket_pitch:lod0\",\"satellite:lod1\",\"cricket_stumps:lod0\",\"cricket_ball:lod0\"]}"
+    },
+    {
+      "name": "blender lab: ball, stumps and pitch GLBs ready at LOD0/high with no failures",
+      "pass": true,
+      "detail": "{\"state\":\"ready\",\"loaded\":[\"cricket_pitch\",\"cricket_stumps\",\"cricket_stumps\",\"cricket_ball\",\"cricket_ball\"],\"failed\":[],\"lod\":\"lod0\"}"
+    },
+    {
+      "name": "blender lab: no page/console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: 3D Equipment button opens gallery with all 19 manifest assets",
+      "pass": true,
+      "detail": "{\"st\":{\"open\":true,\"current\":\"cricket_ball\",\"source\":\"glb\",\"lod\":\"high\",\"loadedIds\":[\"cricket_ball\"],\"three\":true,\"assetCount\":19,\"fps\":2},\"src\":\"glb\",\"items\":19}"
+    },
+    {
+      "name": "catalogue: gallery loads the cricket ball GLB through GLTFLoader + Draco",
+      "pass": true,
+      "detail": "{\"open\":true,\"current\":\"cricket_ball\",\"source\":\"glb\",\"lod\":\"high\",\"loadedIds\":[\"cricket_ball\"],\"three\":true,\"assetCount\":19,\"fps\":2}"
+    },
+    {
+      "name": "catalogue: gallery loaded beaker, satellite and telescope GLBs",
+      "pass": true,
+      "detail": "[\"cricket_ball\",\"lab_beaker\",\"satellite\",\"telescope\"]"
+    },
+    {
+      "name": "blender: all 19 GLBs decode in Chromium via GLTFLoader + Draco",
+      "pass": true,
+      "detail": "all 19 decoded"
+    },
+    {
+      "name": "catalogue: LOD toggle switches the preview to LOD1",
+      "pass": true,
+      "detail": "{\"lod\":\"low\",\"pill\":\"Blender GLB · Draco · LOD1 · 94 KB\"}"
+    },
+    {
+      "name": "catalogue: no page/console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fallback: missing GLB shows a procedural schematic with a clear message",
+      "pass": true,
+      "detail": "{\"src\":\"fallback\",\"msg\":\"GLB could not be loaded (Failed to fetch) — showing a procedural schematic fallback.\"}"
+    },
+    {
+      "name": "fallback: lab keeps procedural pitch while ball/stumps GLBs load (partial)",
+      "pass": true,
+      "detail": "{\"state\":\"partial\",\"loaded\":[\"cricket_stumps\",\"cricket_stumps\",\"cricket_ball\",\"cricket_ball\"],\"failed\":[\"cricket_pitch: Failed to fetch\"],\"lod\":\"lod0\"}"
+    },
+    {
+      "name": "fallback: no unexpected page errors when a GLB is blocked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fallback: Low graphics quality keeps procedural lab meshes (no lab GLB fetch)",
+      "pass": true,
+      "detail": "{\"a\":{\"state\":\"fallback\",\"loaded\":[],\"failed\":[],\"lod\":null},\"q\":\"low\",\"pitch\":0}"
     },
     {
       "name": "mobile home: hero visible, no horizontal overflow",

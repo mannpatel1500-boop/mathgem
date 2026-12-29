@@ -17,7 +17,8 @@
     { subject: 'Chemistry', title: 'Nernst Equation Cell Potential', badge: 'CATALOGUE', query: 'Nernst equation cell potential', note: 'Electrochemistry: concentration, temperature and cell potential linked visually.' },
     { subject: 'Mathematics', title: 'Vector Field', badge: 'CATALOGUE', query: 'Vector field', note: 'See direction, magnitude and flow — change parameters and watch the field respond.' },
     { subject: 'Earth & Space', title: 'Tides', badge: 'CATALOGUE', query: 'Tides', note: 'Gravitational tidal patterns around Earth, with maps and time evolution.' },
-    { subject: 'Earth & Space', title: 'Solar Eclipse', badge: 'CATALOGUE', query: 'Solar eclipse', note: 'Sun, Moon and Earth geometry with shadow alignment and orbital views.' }
+    { subject: 'Earth & Space', title: 'Solar Eclipse', badge: 'CATALOGUE', query: 'Solar eclipse', note: 'Sun, Moon and Earth geometry with shadow alignment and orbital views.' },
+    { subject: '3D Assets', title: 'Realistic 3D Equipment Gallery', badge: 'BLENDER · NEW', equipment: true, note: 'Inspect 19 original Blender-built PBR models — cricket ball with stitched seam, stumps, lab glassware, optics, mechanics, satellite and telescope — in a rotatable 3D viewer with LODs and automatic schematic fallback.' }
   ];
 
   function el(tag, cls, html) { var e = doc.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -30,7 +31,7 @@
         '<small>' + it.subject.toUpperCase() + '</small>' +
         '<span class="mgsc-badge ' + (it.flagship ? 'flagship' : '') + '">' + it.badge + '</span>' +
         '<h3>' + it.title + '</h3><p>' + it.note + '</p>' +
-        '<button type="button" data-open="' + i + '">' + (it.flagship ? 'Open Flagship Lab →' : 'Open in MathGem →') + '</button>' +
+        '<button type="button" data-open="' + i + '">' + (it.flagship ? 'Open Flagship Lab →' : it.equipment ? (it.action || 'Open') + ' →' : 'Open in MathGem →') + '</button>' +
         (it.tour ? '<button type="button" class="ghost" data-tour="' + i + '">▶ Guided 80-second tour</button>' : '') +
         '</article>';
     }).join('');
@@ -46,6 +47,7 @@
       var open = e.target.closest('[data-open]'); if (!open) return;
       var it = ITEMS[+open.dataset.open];
       if (it.flagship) { close(); if (window.MathGemProjectileLab) window.MathGemProjectileLab.open('real'); return; }
+      if (it.equipment) { close(); if (window.MathGemAssetViewer) window.MathGemAssetViewer.open(); else if (window.MathGemV100 && window.MathGemV100.openWorkspace) window.MathGemV100.openWorkspace('Projectile motion'); return; }
       if (it.query) {
         close();
         if (window.MathGemV100 && window.MathGemV100.openWorkspace) window.MathGemV100.openWorkspace(it.query);

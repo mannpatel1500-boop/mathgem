@@ -1,14 +1,14 @@
 /*!
- * MathGem Visual 3D Toolkit v1.0.0
- * Procedural Three.js assets (cricket ball, ground, stumps, Earth, molecules) and adaptive quality.
- * Blender was not available in the build environment; see blender/generate_assets.py for reproducible
- * Blender scripts and ASSET_LICENSES.md for provenance. Every mesh here is generated procedurally
- * at runtime, so the site has no heavy binary asset downloads and works from static hosting.
+ * MathGem Visual 3D Toolkit v1.1.0
+ * Procedural Three.js fallback assets (cricket ball, ground, stumps, Earth, molecules), a studio
+ * environment map for PBR reflections and adaptive quality. Realistic GLB meshes are built with
+ * Blender by blender/generate_assets.py and loaded lazily by mathgem-assets.js; every procedural
+ * mesh here stays available as the no-WebGL / low-end / missing-file fallback.
  */
 (function (root) {
   'use strict';
   var MG = root.MathGemVisual3D = {};
-  MG.version = '1.0.0';
+  MG.version = '1.1.0';
 
   MG.hasWebGL = function () {
     try {
@@ -309,14 +309,49 @@
     return sprite;
   };
 
+  /* ------- studio environment map: gives glass, metal and leather PBR reflections ------- */
+  MG.studioEnvironment = function (renderer) {
+    var T = root.THREE;
+    if (!T || !renderer || typeof T.PMREMGenerator !== 'function') return null;
+    if (!MG._studioEnvs) { try { MG._studioEnvs = new WeakMap(); } catch (e) { MG._studioEnvs = null; } }
+    if (MG._studioEnvs && MG._studioEnvs.has(renderer)) return MG._studioEnvs.get(renderer);
+    try {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      var ctx = c.getContext('2d');
+      var g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.00, '#b9c9e6'); g.addColorStop(0.34, '#e8eef7');
+      g.addColorStop(0.50, '#fff4e2'); g.addColorStop(0.54, '#7e8794');
+      g.addColorStop(1.00, '#2b303a');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+      function soft(x, y, rx, ry, alpha) {
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+        var rg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+        rg.addColorStop(0, 'rgba(255,252,244,' + alpha + ')'); rg.addColorStop(1, 'rgba(255,252,244,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, rx, 0, 6.3); ctx.fill(); ctx.restore();
+      }
+      soft(150, 62, 70, 44, 0.95); soft(370, 78, 56, 34, 0.75); soft(260, 24, 120, 26, 0.45);
+      ctx.fillStyle = 'rgba(70,90,130,.55)'; ctx.fillRect(0, 136, 512, 120);
+      var tex = new T.CanvasTexture(c);
+      tex.mapping = T.EquirectangularReflectionMapping;
+      tex.colorSpace = T.SRGBColorSpace;
+      var pmrem = new T.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      var env = pmrem.fromEquirectangular(tex).texture;
+      tex.dispose(); pmrem.dispose();
+      if (MG._studioEnvs) MG._studioEnvs.set(renderer, env);
+      return env;
+    } catch (e) { return null; }
+  };
+
   /* ------- adaptive quality manager ------- */
   MG.createQuality = function (opt) {
     opt = opt || {};
     var tiers = { low: { name: 'LOW', pixelRatio: 1, shadows: false, seg: 0 }, medium: { name: 'MEDIUM', pixelRatio: 1.35, shadows: true, seg: 1 }, high: { name: 'HIGH', pixelRatio: 1.75, shadows: true, seg: 2 }, ultra: { name: 'ULTRA', pixelRatio: 2, shadows: true, seg: 3 } };
     var saved = null;
     try { saved = localStorage.getItem('mathgem.quality399'); } catch (e) { }
-    var auto = (navigator.hardwareConcurrency || 4) <= 2 || /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'medium' : 'high';
-    if ((navigator.hardwareConcurrency || 4) <= 2) auto = 'low';
+    var cores = navigator.hardwareConcurrency || 4;
+    var auto = (cores <= 2 || /Android|iPhone|iPad/i.test(navigator.userAgent)) ? 'medium' : 'high';
+    if (cores <= 1) auto = 'low';
     var current = saved && tiers[saved] ? saved : auto;
     var onchange = opt.onChange || function () { };
     var lowFrames = 0, lastT = 0, fps = 60, samples = 0, frames = 0, windowStart = 0;
